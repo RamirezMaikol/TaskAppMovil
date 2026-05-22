@@ -7,22 +7,23 @@ interface TaskItemProps {
   task: Task;
   onToggle: () => void;
   onAttachPhoto: () => void;
+  onViewPhoto: () => void;
 }
 
-export const TaskItem = ({ task, onToggle, onAttachPhoto }: TaskItemProps) => {
+export const TaskItem = ({ task, onToggle, onAttachPhoto, onViewPhoto }: TaskItemProps) => {
   return (
     <View style={styles.container}>
-      <AvatarView style={styles.avatarPlaceholder} name={task.todo} />
-      
       <View style={styles.info}>
         <Text style={[styles.todo, task.completed && styles.completed]}>{task.todo}</Text>
       </View>
-      
+
       <Switch value={task.completed} onValueChange={onToggle} />
-      
+
       {task.attachmentUri ? (
         <View style={styles.photoContainer}>
-          <Image source={{ uri: task.attachmentUri }} style={styles.thumbnail} />
+          <TouchableOpacity onPress={onViewPhoto}>
+            <Image source={{ uri: task.attachmentUri }} style={styles.thumbnail} />
+          </TouchableOpacity>
           <TouchableOpacity onPress={onAttachPhoto} style={styles.replaceBtn}>
             <Text style={styles.replaceText}>Cambiar</Text>
           </TouchableOpacity>
@@ -54,6 +55,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatarText: { color: 'white', fontWeight: 'bold' },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginLeft: 8,
+  },
   info: { flex: 1, marginHorizontal: 12 },
   todo: { fontSize: 16, color: '#333' },
   completed: { textDecorationLine: 'line-through', color: '#999' },

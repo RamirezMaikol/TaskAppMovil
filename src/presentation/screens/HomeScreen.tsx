@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity } from 'react-native';
+import React, { useEffect, useMemo, useCallback, useState } from 'react';
+import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, Modal, Image } from 'react-native';
 import { useQuery, useRealm } from '@realm/react';
 import { Task } from '../../data/TaskSchema';
 import { takePhoto } from '../../api/CameraModule';
@@ -7,30 +7,52 @@ import { fetchTasksFromApi } from '../../api/dummyjson';
 import { useTaskStore, FilterType } from '../../store/TaskStore';
 import { TaskItem } from '../components/TaskItem';
 
+const DEFAULT_TASKS = [
+  { id: 1, todo: 'Comprar víveres', completed: false, userId: 1 },
+  { id: 2, todo: 'Llamar al médico', completed: false, userId: 1 },
+  { id: 3, todo: 'Revisar correos', completed: true, userId: 1 },
+  { id: 4, todo: 'Hacer ejercicio', completed: false, userId: 1 },
+  { id: 5, todo: 'Leer 30 minutos', completed: true, userId: 1 },
+  { id: 6, todo: 'Pagar facturas', completed: false, userId: 1 },
+  { id: 7, todo: 'Reunión de equipo', completed: false, userId: 1 },
+  { id: 8, todo: 'Actualizar documentos', completed: false, userId: 1 },
+];
+
 export const HomeScreen = () => {
   const realm = useRealm();
   const tasks = useQuery(Task);
   const { filter, setFilter, isRefreshing, setIsRefreshing } = useTaskStore();
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  const seedDefaultTasks = useCallback(() => {
+    realm.write(() => {
+      DEFAULT_TASKS.forEach(t => {
+        realm.create('Task', t, Realm.UpdateMode.Modified);
+      });
+    });
+  }, [realm]);
 
   const syncTasks = useCallback(async () => {
     try {
       setIsRefreshing(true);
       const remoteTasks = await fetchTasksFromApi();
-      
       realm.write(() => {
         remoteTasks.forEach(t => {
           realm.create('Task', { ...t }, Realm.UpdateMode.Modified);
         });
       });
     } catch (e) {
-      console.warn('Sync failed, relying on offline data', e);
+      console.warn('Sync failed, using default tasks', e);
+      // If network fails and Realm is empty, load default seed
+      if (tasks.length === 0) {
+        seedDefaultTasks();
+      }
     } finally {
       setIsRefreshing(false);
     }
-  }, [realm, setIsRefreshing]);
+  }, [realm, setIsRefreshing, tasks.length, seedDefaultTasks]);
 
   useEffect(() => {
-    // Force sync only if we have no tasks locally
     if (tasks.length === 0) {
       syncTasks();
     }
@@ -84,6 +106,7 @@ export const HomeScreen = () => {
             task={item} 
             onToggle={() => toggleTask(item)} 
             onAttachPhoto={() => handleAttachPhoto(item)} 
+            onViewPhoto={() => setSelectedImage(item.attachmentUri || null)}
           />
         )}
         refreshControl={
@@ -92,6 +115,15 @@ export const HomeScreen = () => {
         contentContainerStyle={styles.listContainer}
         ListEmptyComponent={<Text style={styles.empty}>No hay tareas.</Text>}
       />
+
+      <Modal visible={!!selectedImage} transparent={true} onRequestClose={() => setSelectedImage(null)} animationType="fade">
+        <View style={styles.modalContainer}>
+          <TouchableOpacity style={styles.closeBtn} onPress={() => setSelectedImage(null)}>
+            <Text style={styles.closeBtnText}>Cerrar</Text>
+          </TouchableOpacity>
+          {selectedImage && <Image source={{ uri: selectedImage }} style={styles.fullImage} resizeMode="contain" />}
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -104,5 +136,9 @@ const styles = StyleSheet.create({
   filterText: { color: '#333' },
   filterTextActive: { color: '#fff', fontWeight: 'bold' },
   listContainer: { paddingBottom: 24 },
-  empty: { textAlign: 'center', marginTop: 32, color: '#999' }
+  empty: { textAlign: 'center', marginTop: 32, color: '#999' },
+  modalContainer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center' },
+  closeBtn: { position: 'absolute', top: 40, right: 20, zIndex: 10, padding: 10 },
+  closeBtnText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
+  fullImage: { width: '100%', height: '80%' }
 });

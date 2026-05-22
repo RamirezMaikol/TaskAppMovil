@@ -4,7 +4,7 @@ export const fetchTasksFromApi = async () => {
   if (!response.ok) {
     throw new Error('Failed to fetch tasks');
   }
-  const data = await response.json();
+  const data = await response.clone().json();
   return data.todos as Array<{
     id: number;
     todo: string;
